@@ -1,26 +1,38 @@
 [
     {
-        "task": "MATLAB Exam",
+        "task": "Chem LAB Manual",
         "completed": false,
         "priority": "Medium",
-        "due_date": "2026-09-24"
+        "due_date": "No due date"
     },
     {
-        "task": "Thermo Exam",
+        "task": "MATLAB LAB Manual",
+        "completed": false,
+        "priority": "Medium",
+        "due_date": "No due date"
+    },
+    {
+        "task": "MATLAB EXAM",
         "completed": false,
         "priority": "High",
-        "due_date": "2026-09-22"
+        "due_date": "2026-10-09"
     },
     {
-        "task": "Matlab 6th Exp Lab Manual",
-        "completed": false,
-        "priority": "Low",
-        "due_date": "2026-09-24"
-    },
-    {
-        "task": "Chem Lab Manual - 2 EXP.",
+        "task": "PAT3 EXAM",
         "completed": false,
         "priority": "High",
-        "due_date": "2026-09-22"
+        "due_date": "2026-10-08"
+    },
+    {
+        "task": "SDG Project",
+        "completed": false,
+        "priority": "High",
+        "due_date": "2026-10-06"
+    },
+    {
+        "task": "CLUB WORK!!!",
+        "completed": false,
+        "priority": "Medium",
+        "due_date": "No due date"
     }
 ]
