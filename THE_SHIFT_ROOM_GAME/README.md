@@ -2,16 +2,17 @@
 
 **A neon puzzle game about moving rooms, shifting corridors, and catching an exit that never stays still.**
 
-SHIFT//ROOM is a small, self-contained puzzle game made with Python and Tkinter. Move through a grid of rooms, watch the corridor slide after each step, and plan your route so the glowing exit shifts onto your position.
+SHIFT//ROOM is a small, self-contained puzzle game made with Python and Tkinter. Move through a grid of rooms, watch the corridor slide with you, and plan a route so the glowing exit shifts onto your position. The final 7×7 campaign adds numbered signal beacons that must be collected in order before the exit unlocks.
 
 ## Features
 
-- **48 custom levels**, with distinct wall layouts and move targets
-- **Two board sizes:** levels 1–24 use a 5×5 grid; levels 25–48 use a 6×6 grid
-- **A rising difficulty curve:** the 6×6 campaign moves through Medium, Hard, Harder, and Hardest tiers
-- **Animated room shifts**, a moving player marker, and a pulsing exit
+- **72 custom levels**, with distinct wall layouts and move targets
+- **Three board sizes:** levels 1–24 use a 5×5 grid, levels 25–48 use a 6×6 grid, and levels 49–72 use a 7×7 grid
+- **A rising difficulty curve:** later campaigns move from Medium through Hard, Harder, and the toughest tiers
+- **Simultaneous player and room movement**, plus a pulsing exit
+- **Ordered signal beacons** in levels 49–72
 - **Three-star ratings** based on how your move count compares with the level's PAR
-- **Star-award animation** when you finish a level
+- **Animated star awards**, with a matching jingle and an `EXCELLENT`, `GOOD`, or `TRY BETTER` message
 - **Level selector** with pages for the full campaign; new levels unlock as you progress
 - **No third-party Python packages**
 
@@ -20,9 +21,10 @@ SHIFT//ROOM is a small, self-contained puzzle game made with Python and Tkinter.
 1. Move one room with an arrow key or WASD.
 2. The connected corridor segment you entered slides one room in the opposite direction.
 3. Walls stay fixed and split corridors into separate segments.
-4. Catch the exit by landing on its position after the corridor shifts.
+4. In levels 1–48, catch the exit by landing on its position after the corridor shifts.
+5. In levels 49–72, collect the numbered beacons in order first; then catch the exit.
 
-The **IN** marker shows where the level starts. The teal marker is your player. Crossed rooms are fixed walls. Colored room tiles and the exit move when their corridor shifts.
+The **IN** marker shows where the level starts. The teal marker is your player. Crossed rooms are fixed walls. Colored room tiles and the exit move when their corridor shifts. Numbered gold markers are fixed beacons; collect them in order to unlock the exit on the final campaign.
 
 **First level tip:** move right twice.
 
@@ -88,8 +90,12 @@ No virtual environment or `pip install` step is needed.
 | 31–36 | 6×6 | Hard |
 | 37–42 | 6×6 | Harder |
 | 43–48 | 6×6 | Hardest |
+| 49–54 | 7×7 | Very hard |
+| 55–60 | 7×7 | Extreme |
+| 61–66 | 7×7 | Nightmare |
+| 67–72 | 7×7 | Impossible |
 
-Each level has a PAR move target. The later 6×6 puzzles introduce longer routes, tightly connected corridors, dead ends, and more involved exit-shifting sequences.
+Each level has a PAR move target. Levels 49–72 have PAR values from 35 to 59 moves and require four to six ordered signal beacons before the exit can be claimed.
 
 ## Project Files
 
@@ -107,6 +113,7 @@ Level data is stored near the top of `main.py` in the `LEVELS` list. Each entry 
 - `map`: a square list of strings; `.` is an open room and `#` is a wall
 - `start`: the starting row and column, counting from zero
 - `exit`: the exit row and column, counting from zero
+- `relays`: optional ordered beacon coordinates for levels that require them
 - `par`: the move target used for star scoring
 - `hint`: the short clue shown in the game
 
