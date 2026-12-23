@@ -1,4 +1,4 @@
-## SHIFT//ROOM
+### SHIFT//ROOM
 
 **A neon puzzle game about moving rooms, shifting corridors, and catching an exit that never stays still.**
 
@@ -11,6 +11,8 @@ SHIFT//ROOM is a small, self-contained puzzle game made with Python and Tkinter.
 - **A rising difficulty curve:** later campaigns move from Medium through Hard, Harder, and the toughest tiers
 - **Simultaneous player and room movement**, plus a pulsing exit
 - **Ordered signal beacons** in levels 25–72, creating multi-step routes across the larger boards
+- **A paired portal room** in the final stage: step onto either neon pad to warp to its partner, with beacon order still enforced
+- **A richer neon console look**, with brighter room edges, inset circuitry, glowing portal pads, and a clearer level map
 - **Three-star ratings** based on how your move count compares with the level's PAR
 - **Animated star awards**, with a matching jingle and an `EXCELLENT`, `GOOD`, or `TRY BETTER` message
 - **Level selector** with pages for the full campaign; new levels unlock as you progress
@@ -24,7 +26,7 @@ SHIFT//ROOM is a small, self-contained puzzle game made with Python and Tkinter.
 4. In levels 1–24, catch the exit by landing on its position after the corridor shifts.
 5. In levels 25–72, collect the numbered beacons in order first; then catch the exit.
 
-The **IN** marker shows where the level starts. The teal marker is your player. Crossed rooms are fixed walls. Colored room tiles and the exit move when their corridor shifts. Numbered gold markers are fixed beacons; collect them in order to unlock the exit in the larger campaigns.
+The **IN** marker shows where the level starts. The teal marker is your player. Crossed rooms are fixed walls. Colored room tiles and the exit move when their corridor shifts. Numbered gold markers are fixed beacons; collect them in order to unlock the exit in the larger campaigns. In the final stage, the two neon portal pads stay fixed while rooms slide underneath them. Landing on either pad instantly warps you to the other one.
 
 **First level tip:** move right twice.
 
@@ -38,7 +40,7 @@ Your score is based on the number of moves used to finish the level:
 | 1–2 moves above PAR | ★★ |
 | 3 or more moves above PAR | ★ |
 
-The level selector shows the best rating you have earned for each completed level. Replaying a level can improve its rating. Progress and ratings are kept for the current game session and reset when the game closes.
+The level selector always shows each stage number, including locked stages. Completed stages also show their best star count in a small badge. Replaying a level can improve its rating. Progress and ratings are kept for the current game session and reset when the game closes.
 
 ## Controls
 
@@ -95,7 +97,7 @@ No virtual environment or `pip install` step is needed.
 | 61–66 | 7×7 | Nightmare |
 | 67–72 | 7×7 | Impossible |
 
-Each level has a PAR move target. The 6×6 campaign has exact PAR values from 14 to 38 moves and uses one to four ordered beacons to prevent simple loop routes. Levels 49–72 have exact PAR values from 59 to 176 moves and require nine to fifteen ordered beacons before the exit can be claimed. Their obstacle layouts and beacon order create long, changing routes rather than simple circuits.
+Each level has a PAR move target. The 6×6 campaign has exact PAR values from 14 to 38 moves and uses one to four ordered beacons to prevent simple loop routes. Levels 49–71 have PAR values from 59 to 143 moves and require nine to fifteen ordered beacons. The final level raises PAR to 181 and adds the paired portal pads, so the seventh beacon sends you across the board while you still have to complete the full signal sequence.
 
 ## Project Files
 

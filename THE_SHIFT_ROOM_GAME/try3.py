@@ -1,0 +1,506 @@
+import math
+import tkinter as tk
+
+# SHIFT//ROOM — neon corridor puzzler, built with Python's standard library.
+
+LEVELS = [
+    {
+        "name": "BOOT SEQUENCE", "hint": "Two right steps. Watch the exit slide toward you.",
+        "map": ["....."] * 5, "start": (2, 0), "exit": (2, 4), "par": 2,
+    },
+    {
+        "name": "SPLIT DECISION", "hint": "Walls split corridors. Turn around the middle block.",
+        "map": ["#....", "..#.#", ".....", "#.#..", ".#..."],
+        "start": (2, 4), "exit": (2, 1), "par": 4,
+    },
+    {
+        "name": "CROSS CURRENT", "hint": "Use the vertical lane to pull the exit into reach.",
+        "map": [".#...", ".....", "#.#.#", "#.#..", "....."],
+        "start": (2, 3), "exit": (3, 4), "par": 7,
+    },
+    {
+        "name": "THE DETOUR", "hint": "A short corridor can sling the exit around a corner.",
+        "map": [".....", ".....", ".#.#.", "..#..", "...##"],
+        "start": (3, 1), "exit": (3, 4), "par": 8,
+    },
+    {
+        "name": "ECHO CHAMBER", "hint": "Plan two turns ahead. Every move shifts a whole lane.",
+        "map": [".....", ".....", "##...", "..#..", "....."],
+        "start": (2, 4), "exit": (3, 1), "par": 11,
+    },
+    {
+        "name": "NARROW SIGNAL", "hint": "Read the gaps. The exit can move through crossings.",
+        "map": ["#....", "#.#..", "..###", ".#...", "....."],
+        "start": (4, 2), "exit": (0, 4), "par": 13,
+    },
+    {
+        "name": "OFFSET ENGINE", "hint": "Several lanes interact. Watch where the portal will land.",
+        "map": ["...##", "..#..", ".#..#", "..#..", "#...."],
+        "start": (3, 3), "exit": (1, 1), "par": 14,
+    },
+    {
+        "name": "FINAL FLUX", "hint": "The whole board is in play. Think, shift, repeat.",
+        "map": ["#....", "..#..", ".#...", ".....", ".#..."],
+        "start": (3, 3), "exit": (1, 1), "par": 16,
+    },
+]
+
+N = 5
+CELL = 92
+GAP = 9
+PAD = 18
+BOARD_SIZE = PAD * 2 + N * CELL + (N - 1) * GAP
+BG = "#090d16"
+PANEL = "#111a29"
+PANEL_2 = "#172337"
+TEXT = "#edf4ff"
+MUTED = "#91a1ba"
+TEAL = "#65f7d1"
+PINK = "#ff68c8"
+PURPLE = "#a58bff"
+BLUE = "#65b8ff"
+ROOM_COLORS = ["#173047", "#1b3540", "#252c49", "#203a36"]
+
+class ShiftRoom:
+    def __init__(self, root):
+        self.root = root
+        root.title("SHIFT//ROOM  |  A corridor-shifting puzzle")
+        root.configure(bg=BG)
+        root.resizable(False, False)
+        self.level_index = 0
+        self.unlocked = 0
+        self.completed = set()
+        self.busy = False
+        self.animation = None
+        self.player_motion = None
+        self.moves = 0
+        self.won = False
+        self.pulse = 0
+        self.message = "READY WHEN YOU ARE."
+        self.message_color = TEAL
+        self.load_level(0)
+        self.build_ui()
+        self.draw_board()
+        self.root.bind("<Up>", lambda _e: self.move(-1, 0))
+        self.root.bind("<Down>", lambda _e: self.move(1, 0))
+        self.root.bind("<Left>", lambda _e: self.move(0, -1))
+        self.root.bind("<Right>", lambda _e: self.move(0, 1))
+        self.root.bind("<w>", lambda _e: self.move(-1, 0))
+        self.root.bind("<s>", lambda _e: self.move(1, 0))
+        self.root.bind("<a>", lambda _e: self.move(0, -1))
+        self.root.bind("<d>", lambda _e: self.move(0, 1))
+        self.root.bind("<r>", lambda _e: self.reset_level())
+        self.root.bind("<Return>", lambda _e: self.next_level())
+        self.animate_idle()
+
+    def load_level(self, index):
+        self.level_index = index
+        spec = LEVELS[index]
+        self.floor = [list(row) for row in spec["map"]]
+        self.tiles = [[(r * 3 + c * 2 + index) % len(ROOM_COLORS)
+                       for c in range(N)] for r in range(N)]
+        self.player = spec["start"]
+        self.exit = spec["exit"]
+        self.moves = 0
+        self.won = False
+        self.busy = False
+        self.animation = None
+        self.player_motion = None
+        self.message = spec["hint"].upper()
+        self.message_color = TEAL
+
+    def build_ui(self):
+        outer = tk.Frame(self.root, bg=BG, padx=24, pady=18)
+        outer.pack()
+        header = tk.Frame(outer, bg=BG)
+        header.pack(fill="x", pady=(0, 15))
+        title = tk.Frame(header, bg=BG)
+        title.pack(side="left")
+        tk.Label(title, text="SHIFT", bg=BG, fg=TEXT,
+                 font=("Consolas", 27, "bold")).pack(side="left")
+        tk.Label(title, text="//ROOM", bg=BG, fg=TEAL,
+                 font=("Consolas", 27, "bold")).pack(side="left")
+        tk.Label(header, text="A CORRIDOR-SHIFTING PUZZLE", bg=BG, fg=MUTED,
+                 font=("Consolas", 10, "bold")).pack(side="right", pady=(16, 0))
+
+        body = tk.Frame(outer, bg=BG)
+        body.pack()
+        self.canvas = tk.Canvas(body, width=BOARD_SIZE, height=BOARD_SIZE,
+                                bg=BG, highlightthickness=0)
+        self.canvas.pack(side="left", padx=(0, 20))
+        self.panel = tk.Frame(body, bg=BG, width=310)
+        self.panel.pack(side="left", fill="y")
+        self.panel.pack_propagate(False)
+
+        self.stage_label = tk.Label(self.panel, text="", bg=BG, fg=TEAL,
+                                    font=("Consolas", 10, "bold"), anchor="w")
+        self.stage_label.pack(fill="x", pady=(2, 5))
+        self.level_title = tk.Label(self.panel, text="", bg=BG, fg=TEXT,
+                                    font=("Consolas", 20, "bold"), anchor="w", wraplength=300)
+        self.level_title.pack(fill="x")
+
+        stat = tk.Frame(self.panel, bg=PANEL, padx=14, pady=12)
+        stat.pack(fill="x", pady=(15, 12))
+        tk.Label(stat, text="MOVES / PAR", bg=PANEL, fg=MUTED,
+                 font=("Consolas", 9, "bold")).pack(side="left")
+        self.moves_label = tk.Label(stat, text="00", bg=PANEL, fg=TEAL,
+                                    font=("Consolas", 21, "bold"))
+        self.moves_label.pack(side="right")
+
+        tk.Label(self.panel, text="HOW TO PLAY", bg=BG, fg=PURPLE,
+                 font=("Consolas", 10, "bold"), anchor="w").pack(fill="x", pady=(5, 7))
+        rules = ("Move into an open room. That corridor slides one room\n"
+                 "back the other way. Walls split corridors and stay put.\n\n"
+                 "Catch the glowing exit as the rooms shift.")
+        tk.Label(self.panel, text=rules, bg=BG, fg=TEXT, justify="left",
+                 font=("Segoe UI", 10), anchor="w", wraplength=300).pack(fill="x")
+
+        tk.Label(self.panel, text="LEVEL SELECT", bg=BG, fg=PURPLE,
+                 font=("Consolas", 10, "bold"), anchor="w").pack(fill="x", pady=(20, 8))
+        self.level_canvas = tk.Canvas(self.panel, width=306, height=108,
+                                      bg=BG, highlightthickness=0)
+        self.level_canvas.pack(fill="x")
+        self.level_canvas.bind("<Button-1>", self.pick_level)
+
+        self.hint_box = tk.Frame(self.panel, bg=PANEL, padx=13, pady=11)
+        self.hint_box.pack(fill="x", pady=(12, 0))
+        tk.Label(self.hint_box, text="CURRENT TRANSMISSION", bg=PANEL,
+                 fg=MUTED, font=("Consolas", 8, "bold"), anchor="w").pack(fill="x")
+        self.hint_label = tk.Label(self.hint_box, text="", bg=PANEL, fg=TEXT,
+                                   font=("Segoe UI", 10), justify="left", anchor="w",
+                                   wraplength=280, height=2)
+        self.hint_label.pack(fill="x", pady=(5, 0))
+
+        bottom = tk.Frame(self.panel, bg=BG)
+        bottom.pack(fill="x", side="bottom", pady=(12, 0))
+        self.action_button = tk.Button(bottom, text="RESTART   [R]", command=self.reset_level,
+            bg=PANEL_2, fg=TEXT, activebackground="#263957", activeforeground=TEXT,
+            relief="flat", padx=12, pady=9, font=("Consolas", 9, "bold"), cursor="hand2")
+        self.action_button.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        self.next_button = tk.Button(bottom, text="NEXT LEVEL  [ENTER]", command=self.next_level,
+            bg="#164438", fg=TEAL, activebackground="#205946", activeforeground=TEXT,
+            relief="flat", padx=10, pady=9, font=("Consolas", 9, "bold"), cursor="hand2",
+            state="disabled")
+        self.next_button.pack(side="left", fill="x", expand=True)
+
+        self.status_label = tk.Label(outer, text="", bg=BG, fg=TEAL,
+                                     font=("Consolas", 9, "bold"), anchor="w")
+        self.status_label.pack(fill="x", pady=(10, 0))
+
+    def cell_xy(self, r, c):
+        return PAD + c * (CELL + GAP), PAD + r * (CELL + GAP)
+
+    def draw_tile(self, r, c, tile_id, shift=None):
+        x, y = self.cell_xy(r, c)
+        if shift:
+            axis, fixed, lo, hi, direction, progress = (shift[k] for k in
+                ("axis", "fixed", "lo", "hi", "direction", "progress"))
+            moving = (r == fixed) if axis == "row" else (c == fixed)
+            index = c if axis == "row" else r
+            if moving and lo <= index <= hi:
+                raw = index + direction * progress
+                length = hi - lo + 1
+                positions = [raw]
+                if raw < lo:
+                    positions.append(raw + length)
+                elif raw > hi:
+                    positions.append(raw - length)
+                for pos in positions:
+                    if axis == "row":
+                        px = x + (pos - c) * (CELL + GAP)
+                        py = y
+                    else:
+                        px = x
+                        py = y + (pos - r) * (CELL + GAP)
+                    if lo - 0.9 <= pos <= hi + 0.9:
+                        self.draw_room(px, py, tile_id)
+                return
+        self.draw_room(x, y, tile_id)
+
+    def draw_room(self, x, y, tile_id):
+        self.canvas.create_rectangle(x, y, x + CELL, y + CELL,
+            fill=ROOM_COLORS[tile_id], outline="#2e4963", width=1)
+        self.draw_glyph(x, y, tile_id)
+
+    def draw_glyph(self, x, y, tile_id):
+        # Thin traces, nodes and a moving color tile give the board a sci-fi console look.
+        accent = ["#4a9ac0", "#42aa9b", "#8270c5", "#59a982"][tile_id]
+        cx, cy = x + CELL/2, y + CELL/2
+        self.canvas.create_oval(cx-19, cy-19, cx+19, cy+19,
+                                outline=accent, width=2)
+        self.canvas.create_oval(cx-4, cy-4, cx+4, cy+4,
+                                fill=accent, outline="")
+        self.canvas.create_line(cx-30, cy, cx-21, cy, fill=accent, width=2)
+        self.canvas.create_line(cx+21, cy, cx+30, cy, fill=accent, width=2)
+        self.canvas.create_line(cx, cy-30, cx, cy-21, fill=accent, width=2)
+        self.canvas.create_line(cx, cy+21, cx, cy+30, fill=accent, width=2)
+        self.canvas.create_text(x+11, y+10, text=f"{tile_id+1:02}", anchor="nw",
+                                fill="#7590aa", font=("Consolas", 7, "bold"))
+
+    def draw_board(self):
+        self.canvas.delete("all")
+        self.canvas.create_rectangle(4, 4, BOARD_SIZE-4, BOARD_SIZE-4,
+                                     fill="#0b1220", outline="#1c2b40", width=2)
+        shift = self.animation if self.animation and self.animation["kind"] == "shift" else None
+        for r in range(N):
+            for c in range(N):
+                x, y = self.cell_xy(r, c)
+                if self.floor[r][c] == "#":
+                    self.canvas.create_rectangle(x, y, x+CELL, y+CELL,
+                        fill="#101725", outline="#27334a", width=2)
+                    self.canvas.create_line(x+24, y+24, x+CELL-24, y+CELL-24,
+                                            fill="#344057", width=3)
+                    self.canvas.create_line(x+CELL-24, y+24, x+24, y+CELL-24,
+                                            fill="#344057", width=3)
+                    self.canvas.create_oval(x+CELL/2-3, y+CELL/2-3,
+                                            x+CELL/2+3, y+CELL/2+3,
+                                            fill="#58647b", outline="")
+                else:
+                    self.canvas.create_rectangle(x, y, x+CELL, y+CELL,
+                        fill="#111b2a", outline="#1e3044", width=1)
+                    tile_id = self.tiles[r][c]
+                    if shift:
+                        if shift["axis"] == "row" and r == shift["fixed"] and shift["lo"] <= c <= shift["hi"]:
+                            tile_id = shift["old_tiles"][r][c]
+                        elif shift["axis"] == "col" and c == shift["fixed"] and shift["lo"] <= r <= shift["hi"]:
+                            tile_id = shift["old_tiles"][r][c]
+                    self.draw_tile(r, c, tile_id, shift)
+
+        # Keep blockers visually fixed above any room tiles sliding past them.
+        for r in range(N):
+            for c in range(N):
+                if self.floor[r][c] == "#":
+                    x, y = self.cell_xy(r, c)
+                    self.canvas.create_rectangle(x, y, x+CELL, y+CELL,
+                        fill="#101725", outline="#27334a", width=2)
+                    self.canvas.create_line(x+24, y+24, x+CELL-24, y+CELL-24,
+                                            fill="#344057", width=3)
+                    self.canvas.create_line(x+CELL-24, y+24, x+24, y+CELL-24,
+                                            fill="#344057", width=3)
+                    self.canvas.create_oval(x+CELL/2-3, y+CELL/2-3,
+                                            x+CELL/2+3, y+CELL/2+3,
+                                            fill="#58647b", outline="")
+
+        # The start beacon stays where this run began.
+        sr, sc = LEVELS[self.level_index]["start"]
+        sx, sy = self.cell_xy(sr, sc)
+        self.canvas.create_text(sx+10, sy+CELL-10, text="IN",
+            anchor="sw", fill="#d3a9ff", font=("Consolas", 8, "bold"))
+
+        er, ec = self.exit
+        if shift:
+            axis, fixed, lo, hi, direction, progress = (shift[k] for k in
+                ("axis", "fixed", "lo", "hi", "direction", "progress"))
+            er, ec = shift["old_exit"]
+            moving = (er == fixed) if axis == "row" else (ec == fixed)
+            along = ec if axis == "row" else er
+            if moving and lo <= along <= hi:
+                along_pos = along + direction * progress
+                length = hi - lo + 1
+                if along_pos < lo:
+                    along_pos += length
+                elif along_pos > hi:
+                    along_pos -= length
+                if axis == "row": er, ec = er, along_pos
+                else: er, ec = along_pos, ec
+        ex, ey = self.cell_xy(er, ec)
+        pulse = 2 + 2 * (0.5 + 0.5 * math.sin(self.pulse))
+        self.canvas.create_oval(ex+20-pulse, ey+20-pulse, ex+CELL-20+pulse,
+                                ey+CELL-20+pulse, outline="#7548ad", width=3,
+                                tags=("exit_pulse",))
+        self.canvas.create_oval(ex+27, ey+27, ex+CELL-27, ey+CELL-27,
+                                fill="#281e48", outline=PURPLE, width=3)
+        self.canvas.create_oval(ex+37, ey+37, ex+CELL-37, ey+CELL-37,
+                                fill=PINK, outline="#ffe3f5", width=2)
+        self.canvas.create_text(ex+CELL/2, ey+12, text="EXIT", fill="#f3d9ff",
+                                font=("Consolas", 7, "bold"))
+
+        pr, pc = self.player
+        if self.player_motion:
+            m = self.player_motion
+            t = m["progress"]
+            t = t*t*(3-2*t)
+            pr = m["from"][0] + (m["to"][0]-m["from"][0]) * t
+            pc = m["from"][1] + (m["to"][1]-m["from"][1]) * t
+        px = PAD + pc*(CELL+GAP) + CELL/2
+        py = PAD + pr*(CELL+GAP) + CELL/2
+        glow = 4 + 2 * (0.5 + 0.5 * math.sin(self.pulse + 1.2))
+        self.canvas.create_oval(px-20-glow, py-20-glow, px+20+glow, py+20+glow,
+                                fill="#18493f", outline="#327d6b", width=2)
+        self.canvas.create_oval(px-17, py-17, px+17, py+17,
+                                fill=TEAL, outline="#d6fff4", width=2)
+        self.canvas.create_oval(px-5, py-5, px+5, py+5,
+                                fill="#effffb", outline="")
+
+        spec = LEVELS[self.level_index]
+        self.stage_label.config(text=f"STAGE {self.level_index+1:02}  /  {len(LEVELS):02}")
+        self.level_title.config(text=spec["name"])
+        self.moves_label.config(text=f"{self.moves:02} / {spec['par']:02}")
+        self.hint_label.config(text=spec["hint"])
+        self.status_label.config(text=self.message, fg=self.message_color)
+        self.draw_level_select()
+
+    def draw_level_select(self):
+        c = self.level_canvas
+        c.delete("all")
+        for i in range(len(LEVELS)):
+            col, row = i % 4, i // 4
+            x, y = 2 + col*75, 2 + row*49
+            unlocked = i <= self.unlocked
+            selected = i == self.level_index
+            completed = i in self.completed
+            fill = "#1d3b3a" if selected else (PANEL_2 if unlocked else "#111723")
+            outline = TEAL if selected else ("#34506b" if unlocked else "#202a39")
+            c.create_rectangle(x, y, x+68, y+40, fill=fill, outline=outline, width=2)
+            label = "✓" if completed else (f"{i+1:02}" if unlocked else "· ·")
+            c.create_text(x+34, y+20, text=label,
+                fill=TEAL if completed or selected else (TEXT if unlocked else "#59667a"),
+                font=("Consolas", 12, "bold"))
+
+    def pick_level(self, event):
+        col = max(0, min(3, (event.x-2)//75))
+        row = max(0, min(1, (event.y-2)//49))
+        index = int(row*4+col)
+        if index <= self.unlocked and index < len(LEVELS) and not self.busy:
+            self.load_level(index)
+            self.message = "STAGE LOADED. FIND THE EXIT."
+            self.message_color = TEAL
+            self.next_button.config(state="disabled", text="NEXT LEVEL  [ENTER]")
+            self.draw_board()
+
+    def find_segment(self, r, c, dr, dc):
+        if dc:
+            lo = hi = c
+            while lo > 0 and self.floor[r][lo-1] != "#": lo -= 1
+            while hi < N-1 and self.floor[r][hi+1] != "#": hi += 1
+            return "row", r, lo, hi
+        lo = hi = r
+        while lo > 0 and self.floor[lo-1][c] != "#": lo -= 1
+        while hi < N-1 and self.floor[hi+1][c] != "#": hi += 1
+        return "col", c, lo, hi
+
+    def move(self, dr, dc):
+        if self.busy or self.won:
+            return
+        r, c = self.player
+        nr, nc = r+dr, c+dc
+        if not (0 <= nr < N and 0 <= nc < N) or self.floor[nr][nc] == "#":
+            self.message = "WALL BLOCKED THAT MOVE. TRY ANOTHER LANE."
+            self.message_color = PINK
+            self.draw_board()
+            self.root.after(550, self.clear_status)
+            return
+        self.busy = True
+        self.last_move_delta = (dr, dc)
+        self.last_shift_direction = -dc if dc else -dr
+        self.moves += 1
+        self.message = "ROOM SHIFT INCOMING..."
+        self.message_color = BLUE
+        self.player_motion = {"from": (r, c), "to": (nr, nc), "progress": 0.0}
+        self.draw_board()
+        self.animate_player(0)
+
+    def animate_player(self, frame):
+        steps = 5
+        if frame <= steps:
+            self.player_motion["progress"] = frame / steps
+            self.draw_board()
+            self.root.after(12, lambda: self.animate_player(frame+1))
+            return
+        self.player = self.player_motion["to"]
+        self.player_motion = None
+        self.begin_shift()
+
+    def begin_shift(self):
+        r, c = self.player
+        # Direction opposite the player's step, within the open corridor segment.
+        # The previous position is recoverable from the final movement destination.
+        # Store last direction from the animated move before clearing it.
+        # Direction is assigned by move() below.
+        direction = self.last_shift_direction
+        axis, fixed, lo, hi = self.find_segment(r, c, *self.last_move_delta)
+        old_tiles = [row[:] for row in self.tiles]
+        line = self.tiles[r][lo:hi+1] if axis == "row" else [self.tiles[i][c] for i in range(lo, hi+1)]
+        old_exit = self.exit
+        new_line = line[-direction:] + line[:-direction]
+        # direction is +1 for right/down and -1 for left/up; list rotation follows it.
+        if axis == "row":
+            self.tiles[r][lo:hi+1] = new_line
+        else:
+            for i, value in enumerate(new_line): self.tiles[lo+i][c] = value
+        er, ec = self.exit
+        if axis == "row" and er == r and lo <= ec <= hi:
+            ec = lo + ((ec-lo+direction) % (hi-lo+1))
+        elif axis == "col" and ec == c and lo <= er <= hi:
+            er = lo + ((er-lo+direction) % (hi-lo+1))
+        self.exit = (er, ec)
+        self.animation = {"kind": "shift", "axis": axis, "fixed": fixed,
+                          "lo": lo, "hi": hi, "direction": direction,
+                          "progress": 0.0, "old_exit": old_exit,
+                          "old_tiles": old_tiles}
+        self.draw_board()
+        self.animate_shift(0)
+
+    def animate_shift(self, frame):
+        steps = 7
+        if frame <= steps:
+            t = frame / steps
+            self.animation["progress"] = t*t*(3-2*t)
+            self.draw_board()
+            self.root.after(14, lambda: self.animate_shift(frame+1))
+            return
+        self.animation = None
+        self.busy = False
+        if self.player == self.exit:
+            self.won = True
+            self.completed.add(self.level_index)
+            self.unlocked = min(len(LEVELS)-1, max(self.unlocked, self.level_index+1))
+            self.message = "EXIT CAUGHT! NICE SHIFT."
+            self.message_color = TEAL
+            if self.level_index + 1 < len(LEVELS):
+                self.next_button.config(state="normal", text="NEXT LEVEL  [ENTER]")
+            else:
+                self.next_button.config(state="disabled", text="ALL STAGES CLEARED")
+        else:
+            self.message = "CORRIDOR SHIFTED. WHERE WILL THE EXIT GO NEXT?"
+            self.message_color = BLUE
+        self.draw_board()
+
+    def clear_status(self):
+        if not self.busy and self.level_index not in self.completed:
+            self.message = LEVELS[self.level_index]["hint"].upper()
+            self.message_color = TEAL
+            self.draw_board()
+
+    def reset_level(self):
+        self.load_level(self.level_index)
+        self.message = "STAGE RESET. TRY A NEW ROUTE."
+        self.message_color = TEAL
+        self.next_button.config(state="disabled", text="NEXT LEVEL  [ENTER]")
+        self.draw_board()
+
+    def next_level(self):
+        if self.level_index in self.completed and self.level_index+1 < len(LEVELS):
+            self.load_level(self.level_index+1)
+            self.message = "NEW STAGE LOADED. YOU'VE GOT THIS."
+            self.message_color = TEAL
+            self.next_button.config(state="disabled", text="NEXT LEVEL  [ENTER]")
+            self.draw_board()
+
+    def animate_idle(self):
+        self.pulse += 0.19
+        rings = self.canvas.find_withtag("exit_pulse")
+        if rings:
+            coords = self.canvas.coords(rings[0])
+            if len(coords) == 4:
+                cx = (coords[0] + coords[2]) / 2
+                cy = (coords[1] + coords[3]) / 2
+                radius = 28 + 2 * (0.5 + 0.5 * math.sin(self.pulse))
+                self.canvas.coords(rings[0], cx-radius, cy-radius,
+                                   cx+radius, cy+radius)
+        self.root.after(90, self.animate_idle)
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    game = ShiftRoom(root)
+    root.mainloop()
